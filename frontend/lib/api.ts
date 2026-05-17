@@ -57,6 +57,26 @@ function buildDashboardQuery(filters?: DashboardFilters) {
   return query ? `?${query}` : "";
 }
 
+export function buildReportExportUrl(
+  format: "csv" | "pdf",
+  filters?: DashboardFilters,
+) {
+  const params = new URLSearchParams();
+  params.set("format", format);
+  if (filters?.platform) {
+    params.set("platform", filters.platform);
+  }
+  if (filters?.days) {
+    params.set("days", String(filters.days));
+  }
+  if (filters?.accountIds?.length) {
+    for (const id of filters.accountIds) {
+      params.append("account_ids", String(id));
+    }
+  }
+  return `${API_BASE_URL}/api/reports/export?${params.toString()}`;
+}
+
 export function getAccounts(platform?: Platform) {
   const params = platform ? `?platform=${platform}` : "";
   return request<SocialAccount[]>(`/api/accounts${params}`);

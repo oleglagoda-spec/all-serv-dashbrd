@@ -17,6 +17,12 @@ class MetricSnapshotRead(BaseModel):
     total_comments: int
     total_shares: int
     total_saves: int
+    daily_followers: int
+    daily_views: int
+    daily_likes: int
+    daily_comments: int
+    daily_shares: int
+    daily_saves: int
     posts_count: int
     collected_at: datetime
 

@@ -6,6 +6,7 @@ import MetricCard from "@/components/MetricCard";
 import PeriodSelector from "@/components/PeriodSelector";
 import PlatformPageHeader from "@/components/PlatformPageHeader";
 import ViewsChart from "@/components/ViewsChart";
+import { buildReportExportUrl } from "@/lib/api";
 import { formatNumber } from "@/lib/formatters";
 import { ChartDataPoint, DashboardSummary, Platform, SocialAccount } from "@/lib/types";
 
@@ -53,7 +54,23 @@ export default function PlatformAnalyticsPage({
       <PlatformPageHeader title={title} subtitle={subtitle} />
 
       <section className="soft-card rounded-xl2 border border-line bg-panel p-4 shadow-panel">
-        <PeriodSelector value={days} onChange={onDaysChange} />
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <PeriodSelector value={days} onChange={onDaysChange} />
+          <div className="flex flex-wrap gap-2">
+            <a
+              className="soft-button rounded-lg border border-line bg-panelSoft px-3 py-2 text-sm text-textDim hover:text-textMain"
+              href={buildReportExportUrl("csv", { platform, days })}
+            >
+              Экспорт CSV
+            </a>
+            <a
+              className="soft-button rounded-lg border border-line bg-panelSoft px-3 py-2 text-sm text-textDim hover:text-textMain"
+              href={buildReportExportUrl("pdf", { platform, days })}
+            >
+              Экспорт PDF
+            </a>
+          </div>
+        </div>
       </section>
 
       <section className="soft-card rounded-xl2 border border-line bg-panel p-5 shadow-panel">

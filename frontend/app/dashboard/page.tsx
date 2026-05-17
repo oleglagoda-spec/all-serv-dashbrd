@@ -8,7 +8,12 @@ import MetricCard from "@/components/MetricCard";
 import PeriodSelector from "@/components/PeriodSelector";
 import PlatformSummaryCard from "@/components/PlatformSummaryCard";
 import ViewsChart from "@/components/ViewsChart";
-import { getAccounts, getDashboardCharts, getDashboardSummary } from "@/lib/api";
+import {
+  buildReportExportUrl,
+  getAccounts,
+  getDashboardCharts,
+  getDashboardSummary,
+} from "@/lib/api";
 import { formatNumber } from "@/lib/formatters";
 import { ChartDataPoint, DashboardSummary, SocialAccount } from "@/lib/types";
 
@@ -154,6 +159,10 @@ export default function DashboardPage() {
   }
 
   const selectedCount = selectedAccountIds.length;
+  const exportFilters = {
+    days,
+    accountIds: selectedAccountIds.length ? selectedAccountIds : undefined,
+  };
 
   return (
     <div className="space-y-6">
@@ -168,6 +177,18 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <PeriodSelector value={days} onChange={setDays} />
           <div className="flex flex-wrap gap-2">
+            <a
+              className="soft-button rounded-lg border border-line bg-panelSoft px-3 py-2 text-sm text-textDim hover:text-textMain"
+              href={buildReportExportUrl("csv", exportFilters)}
+            >
+              Экспорт CSV
+            </a>
+            <a
+              className="soft-button rounded-lg border border-line bg-panelSoft px-3 py-2 text-sm text-textDim hover:text-textMain"
+              href={buildReportExportUrl("pdf", exportFilters)}
+            >
+              Экспорт PDF
+            </a>
             <button
               onClick={() => {
                 setDraftSelectedIds(selectedAccountIds);

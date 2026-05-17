@@ -56,27 +56,27 @@ def _sorted_snapshots(account: SocialAccount):
     return sorted(account.metric_snapshots, key=lambda snapshot: snapshot.collected_at)
 
 
-def _split_period_snapshots(account: SocialAccount, days: int | None = None):
+def _snapshots_in_period(account: SocialAccount, days: int | None = None):
     start_day, end_day = _period_bounds(days)
-    all_snapshots = _sorted_snapshots(account)
-    eligible = [snapshot for snapshot in all_snapshots if snapshot.collected_at.date() <= end_day]
-
-    baseline = None
-    for snapshot in eligible:
-        if snapshot.collected_at.date() < start_day:
-            baseline = snapshot
-
-    period = [
+    return [
         snapshot
-        for snapshot in eligible
+        for snapshot in _sorted_snapshots(account)
         if start_day <= snapshot.collected_at.date() <= end_day
     ]
-
-    return baseline, period
 
 
 def _delta(current: int, previous: int):
     return max(current - previous, 0)
+
+
+def _daily_or_delta(snapshot: MetricSnapshot, previous: MetricSnapshot | None, total_field: str, daily_field: str):
+    daily_value = int(getattr(snapshot, daily_field, 0) or 0)
+    if daily_value > 0:
+        return daily_value
+
+    prev_value = int(getattr(previous, total_field, 0) or 0) if previous else 0
+    current_value = int(getattr(snapshot, total_field, 0) or 0)
+    return _delta(current_value, prev_value)
 
 
 def list_accounts(
@@ -184,24 +184,22 @@ def get_dashboard_summary(
     total_saves = 0
 
     for account in accounts:
-        baseline, period = _split_period_snapshots(account, days=days)
-        if not period:
-            continue
+        snapshots = _snapshots_in_period(account, days=days)
+        previous = None
+        all_snapshots = _sorted_snapshots(account)
 
-        last_snapshot = period[-1]
-        base_followers = baseline.followers_count if baseline else 0
-        base_views = baseline.total_views if baseline else 0
-        base_likes = baseline.total_likes if baseline else 0
-        base_comments = baseline.total_comments if baseline else 0
-        base_shares = baseline.total_shares if baseline else 0
-        base_saves = baseline.total_saves if baseline else 0
+        for snapshot in snapshots:
+            if previous is None:
+                previous_candidates = [s for s in all_snapshots if s.collected_at < snapshot.collected_at]
+                previous = previous_candidates[-1] if previous_candidates else None
 
-        total_followers += _delta(last_snapshot.followers_count, base_followers)
-        total_views += _delta(last_snapshot.total_views, base_views)
-        total_likes += _delta(last_snapshot.total_likes, base_likes)
-        total_comments += _delta(last_snapshot.total_comments, base_comments)
-        total_shares += _delta(last_snapshot.total_shares, base_shares)
-        total_saves += _delta(last_snapshot.total_saves, base_saves)
+            total_followers += _daily_or_delta(snapshot, previous, "followers_count", "daily_followers")
+            total_views += _daily_or_delta(snapshot, previous, "total_views", "daily_views")
+            total_likes += _daily_or_delta(snapshot, previous, "total_likes", "daily_likes")
+            total_comments += _daily_or_delta(snapshot, previous, "total_comments", "daily_comments")
+            total_shares += _daily_or_delta(snapshot, previous, "total_shares", "daily_shares")
+            total_saves += _daily_or_delta(snapshot, previous, "total_saves", "daily_saves")
+            previous = snapshot
 
     return {
         "total_accounts": len(accounts),
@@ -222,8 +220,6 @@ def get_dashboard_charts(
     account_ids: list[int] | None = None,
 ):
     accounts = list_accounts(db, user_id, platform=platform, account_ids=account_ids)
-    start_day, end_day = _period_bounds(days)
-
     grouped = defaultdict(
         lambda: {
             "followers": 0,
@@ -236,37 +232,20 @@ def get_dashboard_charts(
     )
 
     for account in accounts:
-        snapshots = [
-            snapshot
-            for snapshot in _sorted_snapshots(account)
-            if snapshot.collected_at.date() <= end_day
-        ]
+        all_snapshots = _sorted_snapshots(account)
+        snapshots = _snapshots_in_period(account, days=days)
 
-        previous = None
         for snapshot in snapshots:
-            day = snapshot.collected_at.date()
-            if day < start_day:
-                previous = snapshot
-                continue
-            if day > end_day:
-                break
+            previous_candidates = [s for s in all_snapshots if s.collected_at < snapshot.collected_at]
+            previous = previous_candidates[-1] if previous_candidates else None
 
-            prev_followers = previous.followers_count if previous else 0
-            prev_views = previous.total_views if previous else 0
-            prev_likes = previous.total_likes if previous else 0
-            prev_comments = previous.total_comments if previous else 0
-            prev_shares = previous.total_shares if previous else 0
-            prev_saves = previous.total_saves if previous else 0
-
-            date_key = day.isoformat()
-            grouped[date_key]["followers"] += _delta(snapshot.followers_count, prev_followers)
-            grouped[date_key]["views"] += _delta(snapshot.total_views, prev_views)
-            grouped[date_key]["likes"] += _delta(snapshot.total_likes, prev_likes)
-            grouped[date_key]["comments"] += _delta(snapshot.total_comments, prev_comments)
-            grouped[date_key]["shares"] += _delta(snapshot.total_shares, prev_shares)
-            grouped[date_key]["saves"] += _delta(snapshot.total_saves, prev_saves)
-
-            previous = snapshot
+            date_key = snapshot.collected_at.date().isoformat()
+            grouped[date_key]["followers"] += _daily_or_delta(snapshot, previous, "followers_count", "daily_followers")
+            grouped[date_key]["views"] += _daily_or_delta(snapshot, previous, "total_views", "daily_views")
+            grouped[date_key]["likes"] += _daily_or_delta(snapshot, previous, "total_likes", "daily_likes")
+            grouped[date_key]["comments"] += _daily_or_delta(snapshot, previous, "total_comments", "daily_comments")
+            grouped[date_key]["shares"] += _daily_or_delta(snapshot, previous, "total_shares", "daily_shares")
+            grouped[date_key]["saves"] += _daily_or_delta(snapshot, previous, "total_saves", "daily_saves")
 
     chart_data = []
     for date_key in sorted(grouped.keys()):
@@ -282,3 +261,38 @@ def get_dashboard_charts(
         })
 
     return chart_data
+
+
+def get_report_rows(
+    db: Session,
+    user_id: int,
+    days: int,
+    platform: str | None = None,
+    account_ids: list[int] | None = None,
+):
+    accounts = list_accounts(db, user_id, platform=platform, account_ids=account_ids)
+    rows = []
+
+    for account in accounts:
+        all_snapshots = _sorted_snapshots(account)
+        snapshots = _snapshots_in_period(account, days=days)
+
+        for snapshot in snapshots:
+            previous_candidates = [s for s in all_snapshots if s.collected_at < snapshot.collected_at]
+            previous = previous_candidates[-1] if previous_candidates else None
+
+            rows.append({
+                "date": snapshot.collected_at.date().isoformat(),
+                "platform": account.platform,
+                "account_id": account.id,
+                "username": account.username,
+                "display_name": account.display_name,
+                "daily_followers": _daily_or_delta(snapshot, previous, "followers_count", "daily_followers"),
+                "daily_views": _daily_or_delta(snapshot, previous, "total_views", "daily_views"),
+                "daily_likes": _daily_or_delta(snapshot, previous, "total_likes", "daily_likes"),
+                "daily_comments": _daily_or_delta(snapshot, previous, "total_comments", "daily_comments"),
+                "daily_shares": _daily_or_delta(snapshot, previous, "total_shares", "daily_shares"),
+                "daily_saves": _daily_or_delta(snapshot, previous, "total_saves", "daily_saves"),
+            })
+
+    return sorted(rows, key=lambda row: (row["date"], row["platform"], row["username"]))

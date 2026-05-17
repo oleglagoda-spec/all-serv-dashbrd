@@ -87,6 +87,12 @@ def generate_metric_snapshots(account: SocialAccount, days: int = 30):
                 total_comments=total_comments,
                 total_shares=total_shares,
                 total_saves=total_saves,
+                daily_followers=daily_followers,
+                daily_views=daily_views,
+                daily_likes=max(likes_add, 0),
+                daily_comments=max(comments_add, 0),
+                daily_shares=max(shares_add, 0),
+                daily_saves=max(saves_add, 0) if account.platform == "instagram" else 0,
                 posts_count=posts_count,
                 collected_at=start_date + timedelta(days=day),
             )

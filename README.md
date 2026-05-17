@@ -1,35 +1,30 @@
-﻿# Social Metrics Dashboard
+# Social Metrics Dashboard
 
-MVP личного сервиса аналитики соцсетей с mock-данными.
+MVP личного сервиса аналитики соцсетей.
 
 Поддерживаемые платформы:
 - YouTube
 - TikTok
 - Instagram
 
-На текущем этапе реальные API платформ **не подключены**. При добавлении аккаунта backend генерирует реалистичные mock snapshots за последние 7 дней.
+## Текущее состояние
 
-Архитектура подготовлена для будущего подключения:
-- `backend/app/services/youtube_service.py`
-- `backend/app/services/tiktok_service.py`
-- `backend/app/services/instagram_service.py`
+- Данные по умолчанию идут из mock-источника, но архитектура уже подготовлена для real API.
+- Добавлен background worker для автосбора метрик (по расписанию).
+- Метрики теперь считаются по дневным приростам (`daily_*`) и корректно агрегируются по периодам.
+- Есть экспорт отчётов в CSV/PDF.
+- Добавлены базовые CI/CD workflow в GitHub Actions.
 
 ## Стек
 
 - Frontend: Next.js + TypeScript + Tailwind CSS + Recharts
 - Backend: FastAPI + SQLAlchemy + Alembic
 - Database: PostgreSQL
-- Запуск: Docker Compose
+- Оркестрация: Docker Compose
 
 ## Быстрый старт
 
 1. Скопировать переменные окружения:
-
-```bash
-cp .env.example .env
-```
-
-Для Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
@@ -47,30 +42,64 @@ docker compose up --build
 - Backend: http://localhost:8000
 - API docs: http://localhost:8000/docs
 
-## Что реализовано
+## Автосбор метрик (worker)
 
-- Добавление аккаунта по URL с авто-определением платформы.
-- Валидация и понятные ошибки:
-  - `Empty URL`
-  - `Invalid URL`
-  - `Unsupported platform`
-  - `Account already exists`
-- Хранение аккаунтов и снимков метрик в PostgreSQL.
-- Dashboard с карточками метрик, графиками и platform summary.
-- Отдельные страницы аналитики по платформам.
-- Страница управления аккаунтами с фильтром и удалением.
-- Dark UI с sidebar и responsive layout.
+В `docker-compose` добавлен сервис `worker`.
+
+Основные env-параметры:
+- `METRICS_SOURCE=mock|auto|real`
+- `METRICS_COLLECTOR_INTERVAL_SECONDS=3600`
+- `METRICS_COLLECTOR_RUN_ON_START=true`
+- `APP_TIMEZONE=Europe/Moscow`
+
+Поведение:
+- `mock`: всегда mock-сбор
+- `auto`: пробует real API, при ошибке fallback на mock
+- `real`: только real API (ошибка, если API недоступен)
+
+## Real API (этап интеграции)
+
+Реально подключён адаптер YouTube (через `YOUTUBE_API_KEY`, channels endpoint).
+
+Файлы адаптеров:
+- `backend/app/services/youtube_service.py`
+- `backend/app/services/tiktok_service.py`
+- `backend/app/services/instagram_service.py`
+
+TikTok/Instagram real adapter пока остаются в статусе `NotImplemented`.
+
+## Экспорт отчётов
+
+Endpoint:
+- `GET /api/reports/export`
+
+Параметры:
+- `format=csv|pdf`
+- `days=1..365`
+- `platform=youtube|tiktok|instagram` (опционально)
+- `account_ids` (можно передавать несколько)
+
+Пример:
+- `/api/reports/export?format=csv&days=7`
 
 ## API
 
 - `GET /health`
 - `POST /api/accounts`
 - `GET /api/accounts`
-- `GET /api/accounts?platform={youtube|tiktok|instagram}`
 - `GET /api/accounts/{id}`
 - `DELETE /api/accounts/{id}`
 - `GET /api/accounts/{id}/metrics`
 - `GET /api/dashboard/summary`
-- `GET /api/dashboard/summary?platform={youtube|tiktok|instagram}`
 - `GET /api/dashboard/charts`
-- `GET /api/dashboard/charts?platform={youtube|tiktok|instagram}`
+- `GET /api/reports/export`
+
+## CI/CD
+
+GitHub Actions:
+- `.github/workflows/ci.yml`:
+  - backend compile check
+  - frontend build
+  - docker compose build
+- `.github/workflows/cd.yml`:
+  - manual publish frontend/backend images в GHCR

@@ -61,6 +61,12 @@ class MetricSnapshot(Base):
     total_comments: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_shares: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_saves: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    daily_followers: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    daily_views: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    daily_likes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    daily_comments: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    daily_shares: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    daily_saves: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     posts_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     collected_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
 

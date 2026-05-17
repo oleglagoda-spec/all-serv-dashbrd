@@ -1,5 +1,2 @@
-﻿"""Placeholder for future Instagram API integration."""
-
-
-def fetch_account_metrics(*args, **kwargs):
-    raise NotImplementedError("Instagram API integration is not implemented yet")
+def fetch_account_metrics(account):
+    raise NotImplementedError("Instagram real API adapter is not implemented yet")
